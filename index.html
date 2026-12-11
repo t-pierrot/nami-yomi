@@ -122,7 +122,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.11-4'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.11-5'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -170,7 +170,9 @@ const toLocalInput = ts => { const d = new Date(ts); return `${ymd(d)}T${pad(d.g
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ===== 1日分の記録 =====
-function emptyDay() { return { am: null, pm: null, sui: false, med: { am: false, noon: false, pm: false }, work: null, hobby: null, memo: '' }; }
+function emptyDay() { return { am: null, pm: null, sui: false, med: { am: false, noon: false, pm: false }, work: null, hobby: null, move: null, memo: '' }; }
+// 体を動かしたか：0＝ほぼ家、1＝近所に出た、2＝しっかり外出・運動
+const MOVE_LABELS = ['ほぼ家', '近所に出た', 'しっかり外出・運動'];
 function getDay(k) { return S.days[k] || emptyDay(); }
 function setDay(k, fn) {
   const d = S.days[k] || emptyDay();
@@ -368,6 +370,13 @@ function renderToday() {
   </div>
 
   <div class="card">
+    <h2>体を動かした</h2>
+    <div class="chips">
+      ${MOVE_LABELS.map((l, i) => `<button class="chip ${d.move === i ? 'on' : ''}" data-act="move" data-v="${i}" style="font-size:14px">${l}</button>`).join('')}
+    </div>
+  </div>
+
+  <div class="card">
     <h2>集中した時間</h2>
     ${hours('work', '仕事')}
     ${hours('hobby', '趣味（ゲームなど）')}
@@ -437,7 +446,7 @@ function selectDay(k) {
 
 // 凡例のオン・オフ（表示の好みなので、記録データとは別に保存する）
 const UI_KEY = 'namiyomi-ui';
-const DEFAULT_OFF = ['ov:temp', 'ov:sleep', 'ov:work', 'ov:hobby'];
+const DEFAULT_OFF = ['ov:temp', 'ov:sleep', 'ov:work', 'ov:hobby', 'ov:move'];
 let UI = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || { hide: {} }; } catch (e) { return { hide: {} }; } })();
 const isOn = id => (id in UI.hide) ? !UI.hide[id] : !DEFAULT_OFF.includes(id);
 function toggleSeries(id) { UI.hide[id] = isOn(id); try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) {} }
@@ -486,7 +495,8 @@ function overlaySeries() {
     { id: 'ov:temp', label: '気温', unit: '℃', color: css('--pink'), get: x => x.w?.tmean ?? null },
     { id: 'ov:sleep', label: '睡眠', unit: '時間', color: css('--sub'), get: x => x.s ? +x.s.h.toFixed(1) : null },
     { id: 'ov:work', label: '仕事', unit: '時間', color: css('--navy'), get: x => x.d?.work ?? null },
-    { id: 'ov:hobby', label: '趣味', unit: '時間', color: css('--hobby'), get: x => x.d?.hobby ?? null }
+    { id: 'ov:hobby', label: '趣味', unit: '時間', color: css('--hobby'), get: x => x.d?.hobby ?? null },
+    { id: 'ov:move', label: '外出・運動', color: css('--green'), get: x => x.d?.move ?? null, fmt: v => MOVE_LABELS[v] }
   ];
 }
 function overlayChart(keys) {
@@ -524,7 +534,7 @@ function inspector(keys) {
   const pinfo = w && w.drop != null ? `${pMark(lv)}${LEVEL_NAMES[lv]}（24時間で最大 ${w.drop}hPa／+${w.rise}hPa）` : '';
   const items = overlaySeries().map(sr => {
     const v = sr.get(x);
-    const f = v == null ? '—' : (sr.unit === 'hPa' ? (v > 0 ? '+' : '') + (+v).toFixed(1) : sr.unit === '℃' ? (+v).toFixed(1) : v) + (sr.unit || '');
+    const f = v == null ? '—' : sr.fmt ? sr.fmt(v) : (sr.unit === 'hPa' ? (v > 0 ? '+' : '') + (+v).toFixed(1) : sr.unit === '℃' ? (+v).toFixed(1) : v) + (sr.unit || '');
     return `<div class="ins-item"><i style="background:${sr.color}"></i><span>${sr.label}</span><b class="num">${f}</b></div>`;
   }).join('');
   const med = x.d ? [['am', '朝'], ['noon', '昼'], ['pm', '晩']].map(([m, l]) => `${l}${x.d.med[m] ? '●' : '○'}`).join(' ') : '—';
@@ -598,6 +608,18 @@ function panelFocus(keys) {
     const a = w(x), b = hb(x);
     if (a) s += `<rect x="${X(i) - bw / 2}" y="${Y(a)}" width="${bw}" height="${Y(0) - Y(a)}" fill="${css('--navy')}"/>`;
     if (b) s += `<rect x="${X(i) - bw / 2}" y="${Y(a + b)}" width="${bw}" height="${Y(a) - Y(a + b)}" fill="${css('--hobby')}"/>`;
+  });
+  return svgWrap(H, s, keys);
+}
+function panelMove(keys) {
+  const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 54, top = 6;
+  const Y = v => top + (1 - v / 2) * (H - top), bw = Math.max(1, cw * 0.7);
+  let s = [0, 1, 2].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--line')}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${['家', '近所', '外出'][v]}</text>`).join('');
+  data.forEach((x, i) => {
+    const v = x.d?.move;
+    if (v == null) return;
+    if (v === 0) s += `<circle cx="${X(i)}" cy="${Y(0)}" r="${Math.min(2.6, cw * 0.3)}" fill="${css('--green')}"/>`;
+    else s += `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Y(0) - Y(v)}" fill="${css('--green')}" opacity="${v === 2 ? 0.9 : 0.55}"/>`;
   });
   return svgWrap(H, s, keys);
 }
@@ -681,6 +703,8 @@ function renderTrend() {
     ${legend([{ id: 'f:work', label: '仕事', color: c('--navy') }, { id: 'f:hobby', label: '趣味', color: c('--hobby') }])}
     ${panelFocus(keys)}</div>
 
+  <div class="card"><h2>体を動かした</h2>${panelMove(keys)}</div>
+
   <div class="card"><h2>睡眠時間</h2>${panelSleep(keys)}</div>
 
   <div class="card"><h2>薬（●＝飲んだ・○＝飲んでない）</h2>
@@ -725,6 +749,16 @@ function comparisons() {
     const sp = splitByMedian(rows, '時間');
     add(`前日の${name}の集中時間 → 翌朝の調子`, '翌朝の調子', sp && [sp.a, sp.b],
       sp && `前日の${name}が${sp.la}`, sp && `前日の${name}が${sp.lb}`);
+  }
+  // 体を動かした日 → 翌朝の調子
+  {
+    const rows = [];
+    for (const k of keys) {
+      const d = S.days[k], nx = S.days[addDays(k, 1)];
+      if (d.move != null && nx && nx.am != null) rows.push({ x: d.move, y: nx.am });
+    }
+    add('外に出た・体を動かした日 → 翌朝の調子', '翌朝の調子',
+      [rows.filter(r => r.x >= 1), rows.filter(r => r.x === 0)], '近所以上に出た日', 'ほぼ家だった日');
   }
   // 3. 昼の薬 → その日の夜
   {
@@ -833,12 +867,12 @@ function exportFile(name, text, mime) {
 function buildCSV() {
   const sb = sleepByDay();
   const keys = [...new Set([...Object.keys(S.days), ...Object.keys(sb)])].sort();
-  const head = ['日付', '朝の調子', '夜の調子', '希死念慮', '薬_朝', '薬_昼', '薬_晩', '仕事の集中時間', '趣味の集中時間',
+  const head = ['日付', '朝の調子', '夜の調子', '希死念慮', '薬_朝', '薬_昼', '薬_晩', '仕事の集中時間', '趣味の集中時間', '体を動かした（0家・1近所・2外出）',
     '睡眠時間', '就寝', '起床', '平均気温', '最高気温', '最低気温', '平均気圧', '気圧の前日差', '気圧24h最大低下', '気圧24h最大上昇', 'メモ'];
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = keys.map(k => {
     const d = S.days[k] || emptyDay(), s = sb[k], w = S.wx[k];
-    return [k, d.am, d.pm, d.sui ? 1 : 0, +d.med.am, +d.med.noon, +d.med.pm, d.work, d.hobby,
+    return [k, d.am, d.pm, d.sui ? 1 : 0, +d.med.am, +d.med.noon, +d.med.pm, d.work, d.hobby, d.move,
       s ? s.h.toFixed(2) : '', s ? toLocalInput(s.main.sleep).replace('T', ' ') : '', s ? toLocalInput(s.main.wake).replace('T', ' ') : '',
       w?.tmean, w?.tmax, w?.tmin, w?.pmean, pressureDrop(k), w?.drop, w?.rise, d.memo].map(q).join(',');
   });
@@ -865,6 +899,7 @@ document.addEventListener('click', e => {
   if (a === 'day') { const nk = addDays(cur, +b.dataset.n); if (nk <= todayKey()) { cur = nk; render(); } }
   else if (a === 'cond') { const v = +b.dataset.v, s = b.dataset.slot; setDay(cur, d => { d[s] = d[s] === v ? null : v; }); render(); }
   else if (a === 'sui') { setDay(cur, d => { d.sui = !d.sui; }); render(); }
+  else if (a === 'move') { const v = +b.dataset.v; setDay(cur, d => { d.move = d.move === v ? null : v; }); render(); }
   else if (a === 'med') { const s = b.dataset.s; setDay(cur, d => { d.med[s] = !d.med[s]; }); render(); }
   else if (a === 'hours') openHours(b.dataset.f);
   else if (a === 'sethours') { const f = b.dataset.f, v = b.dataset.v === '' ? null : +b.dataset.v; setDay(cur, d => { d[f] = v; }); closeSheet(); render(); }
