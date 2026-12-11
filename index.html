@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="なみよみ">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>なみよみ</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1d1d1f;--sub:#6b6b70;--line:#e4e2dd;--accent:#2f7fb8;--pm:#d9642b;--hobby:#8a6fd1;--green:#2f9e5b;--pink:#d94f7a;--navy:#34508f;--danger:#d93a3a;--chip:#efede8;--shadow:0 1px 2px rgba(0,0,0,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#212226;--text:#f2f2f3;--sub:#9b9ca3;--line:#33343a;--accent:#5aa9e0;--pm:#f08a4b;--hobby:#a990ee;--green:#4cc27e;--pink:#ff7fa3;--navy:#8ea6e6;--danger:#ff6b6b;--chip:#2c2d32;--shadow:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;font-size:15px}
+body{padding-top:env(safe-area-inset-top)}
+main{max-width:560px;margin:0 auto;padding:12px 14px calc(90px + env(safe-area-inset-bottom))}
+h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.sub{color:var(--sub);font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.num{font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+.btn{white-space:nowrap;border:0;border-radius:10px;padding:11px 14px;font-size:15px;background:var(--chip);color:var(--text);font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{background:transparent;color:var(--danger)}
+.btn.block{width:100%}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn:disabled{opacity:.4}
+input,textarea{font-family:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;min-width:0}
+textarea{min-height:70px;resize:vertical}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs button{flex:1;border:0;background:none;color:var(--sub);font-size:12px;padding:12px 0 10px}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+.datebar{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+.datebar .date{font-size:20px;font-weight:700;text-align:center}
+.datebar .sub{text-align:center}
+.navbtn{border:0;background:var(--card);color:var(--text);width:44px;height:44px;border-radius:50%;font-size:22px;box-shadow:var(--shadow)}
+.navbtn:disabled{opacity:.3}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 4px}
+.scale button{height:46px;border:2px solid transparent;border-radius:12px;background:var(--chip);color:var(--text);font-size:19px;font-weight:700}
+.scale button.on{background:var(--accent);color:#fff}
+.scale.pm button.on{background:var(--pm)}
+.slot+.slot{margin-top:12px}
+.slot-label{font-weight:700}
+.hint{min-height:18px}
+.chips{display:flex;gap:8px}
+.chip{flex:1;border:2px solid transparent;background:var(--chip);border-radius:12px;padding:12px 0;font-size:16px;color:var(--text);font-weight:600}
+.chip.on{background:var(--accent);color:#fff}
+.switch{position:relative;width:52px;height:32px;border-radius:16px;border:0;background:var(--chip);flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.switch.on{background:var(--danger)}
+.switch.on::after{left:23px}
+.pick{border:0;background:var(--chip);color:var(--text);border-radius:10px;padding:10px 14px;font-size:16px;font-weight:700;min-width:110px;text-align:right}
+.pick.empty{color:var(--sub);font-weight:500}
+.hrow+.hrow{margin-top:10px}
+.sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
+.sleepbtns button{height:52px;font-size:16px}
+.link{border:0;background:none;color:var(--accent);font-size:14px;padding:6px 0}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
+.overlay.show{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;z-index:41;padding:16px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s;max-width:560px;margin:0 auto}
+.sheet.show{transform:none;visibility:visible;transition:transform .2s ease}
+.sheet h3{margin:0 0 12px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.grid button{height:50px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:17px;font-weight:600;box-shadow:var(--shadow)}
+.grid button.on{background:var(--accent);color:#fff}
+.ev{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ev .k{width:44px;flex:none;font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:10px 14px;border-radius:12px;z-index:60;display:none;gap:14px;align-items:center;font-size:14px;width:max-content;max-width:90vw}
+.toast.show{display:flex}
+.toast button{background:none;border:0;color:#7cc4ff;font-weight:700;font-size:14px;padding:0}
+.periods{display:flex;gap:8px;margin-bottom:10px}
+.periods button{flex:1;border:0;border-radius:10px;padding:9px 0;background:var(--card);color:var(--text);font-weight:600;box-shadow:var(--shadow)}
+.periods button.on{background:var(--accent);color:#fff}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{fill:var(--sub);font-size:9px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.leg{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:16px;padding:5px 10px;font-size:13px;display:flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.leg.off{opacity:.38}
+.leg.off i{background:transparent!important;border:1px solid var(--sub)}
+svg.ov{cursor:pointer}
+.rangebar{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;text-align:center}
+.navbtn.sm{width:38px;height:38px;font-size:19px}
+.daypick{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.datebtn{position:relative;font-weight:700;font-size:16px;padding:8px 12px;border-radius:10px;background:var(--chip)}
+.datebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;border:0}
+.inspector{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
+.ins-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-top:6px}
+.ins-item{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+.ins-item i{width:9px;height:9px;border-radius:2px;flex:none}
+.ins-item b{margin-left:auto}
+.cmp-title{font-weight:700;margin-bottom:6px}
+.cmp-line{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+.verdict{margin-top:6px;font-size:14px;font-weight:600}
+.verdict.wait{color:var(--sub);font-weight:500}
+.memo-item{padding:8px 0;border-top:1px solid var(--line);font-size:14px;white-space:pre-wrap}
+.memo-item:first-of-type{border-top:0}
+.anchors div{padding:3px 0;font-size:14px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs">
+  <button data-tab="today">今日</button>
+  <button data-tab="trend">推移</button>
+  <button data-tab="review">ふりかえり</button>
+  <button data-tab="settings">設定</button>
+</nav>
+<div class="overlay" id="overlay"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">取り消し</button></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+'use strict';
+// ===== データ =====
+// すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
+const KEY = 'namiyomi-v1';
+const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
+
+const ANCHORS = {
+  5: '元気。普段どおり動ける',
+  4: '少しだるいが、問題なく動ける',
+  3: 'だるいが、仕事はこなせる',
+  2: 'かなりしんどい。最低限のことだけ',
+  1: '横になっていないと無理'
+};
+
+function blank() { return { v: 1, days: {}, sleep: [], home: null, wx: {}, wxAt: 0, cfg: { warn: 6, alert: 10 } }; }
+function load() {
+  try { const s = localStorage.getItem(KEY); if (s) return Object.assign(blank(), JSON.parse(s)); } catch (e) {}
+  return blank();
+}
+let S = load();
+S.cfg = Object.assign({ warn: 6, alert: 10 }, S.cfg);
+// 24時間変化の項目が無い古い天気データは取り直す
+if (Object.values(S.wx).some(w => !('c24' in w))) S.wxAt = 0;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('保存に失敗しました'); }
+}
+
+// ===== 日付 =====
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayKey = ts => ymd(new Date(ts - DAY_START_HOUR * 3600e3));
+const todayKey = () => dayKey(Date.now());
+function addDays(k, n) { const [y, m, d] = k.split('-').map(Number); return ymd(new Date(y, m - 1, d + n, 12)); }
+function fmtDate(k) {
+  const [y, m, d] = k.split('-').map(Number);
+  return `${m}/${d}（${'日月火水木金土'[new Date(y, m - 1, d).getDay()]}）`;
+}
+const hm = ts => { const d = new Date(ts); return `${d.getHours()}:${pad(d.getMinutes())}`; };
+const toLocalInput = ts => { const d = new Date(ts); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ===== 1日分の記録 =====
+function emptyDay() { return { am: null, pm: null, sui: false, med: { am: false, noon: false, pm: false }, work: null, hobby: null, memo: '' }; }
+function getDay(k) { return S.days[k] || emptyDay(); }
+function setDay(k, fn) {
+  const d = S.days[k] || emptyDay();
+  fn(d);
+  S.days[k] = d;
+  save();
+}
+
+// ===== 睡眠 =====
+// 「寝る」から次の「起きた」までを1回の睡眠とし、起きた日の睡眠として数える
+function sleepNights() {
+  const evs = [...S.sleep].sort((a, b) => a.ts - b.ts);
+  const nights = [];
+  let lastSleep = null;
+  for (const e of evs) {
+    if (e.type === 'sleep') lastSleep = e.ts;
+    else if (lastSleep != null) {
+      const h = (e.ts - lastSleep) / 3600e3;
+      if (h > 0 && h <= 20) nights.push({ sleep: lastSleep, wake: e.ts, h });
+      lastSleep = null;
+    }
+  }
+  return nights;
+}
+function sleepByDay() {
+  const m = {};
+  for (const n of sleepNights()) {
+    const k = dayKey(n.wake);
+    if (!m[k]) m[k] = { h: 0, main: n };
+    m[k].h += n.h;
+    if (n.h > m[k].main.h) m[k].main = n;
+  }
+  return m;
+}
+const fmtH = h => `${Math.floor(h)}時間${pad(Math.round((h % 1) * 60) % 60)}分`;
+
+// ===== 天気（Open-Meteo、APIキー不要） =====
+function aggregateWx(hourly) {
+  const by = {};
+  hourly.time.forEach((t, i) => {
+    const k = t.slice(0, 10), T = hourly.temperature_2m[i], P = hourly.surface_pressure[i];
+    if (T == null || P == null) return;
+    (by[k] = by[k] || { t: [], p: [] });
+    by[k].t.push(T); by[k].p.push(P);
+  });
+  // 各時刻について「24時間前との差」を出し、その日の最大の下がり幅・上がり幅を取る
+  const ch = {};
+  hourly.time.forEach((t, i) => {
+    if (i < 24) return;
+    const a = hourly.surface_pressure[i], b = hourly.surface_pressure[i - 24];
+    if (a == null || b == null) return;
+    const k = t.slice(0, 10), d = a - b;
+    ch[k] = ch[k] || { drop: 0, rise: 0 };
+    ch[k].drop = Math.min(ch[k].drop, d); ch[k].rise = Math.max(ch[k].rise, d);
+  });
+  const today = ymd(new Date());
+  for (const [k, v] of Object.entries(by)) {
+    if (k > today) continue;
+    const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+    const old = S.wx[k], c = ch[k];
+    S.wx[k] = {
+      tmean: +avg(v.t).toFixed(1), tmax: Math.max(...v.t), tmin: Math.min(...v.t),
+      pmean: +avg(v.p).toFixed(1), n: v.t.length,
+      // その日の時刻で「24時間前との差」が出せなかったときは、前に取れていた値を残す
+      drop: c ? +c.drop.toFixed(1) : (old?.drop ?? null),
+      rise: c ? +c.rise.toFixed(1) : (old?.rise ?? null),
+      c24: !!c || !!old?.c24
+    };
+  }
+}
+let wxBusy = false;
+async function fetchWx(force) {
+  if (!S.home || wxBusy || !navigator.onLine) return;
+  if (!force && Date.now() - S.wxAt < 3600e3) return;
+  wxBusy = true;
+  try {
+    const { lat, lon } = S.home;
+    const q = `latitude=${lat}&longitude=${lon}&hourly=temperature_2m,surface_pressure&timezone=Asia%2FTokyo`;
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}&past_days=92&forecast_days=1`);
+    if (!r.ok) throw new Error(r.status);
+    aggregateWx((await r.json()).hourly);
+    // 92日より前で天気が抜けている日があれば、過去データ用のAPIで補う
+    const keys = Object.keys(S.days).sort();
+    const limit = addDays(ymd(new Date()), -90);
+    if (keys.length && keys[0] < limit) {
+      const missing = keys.filter(k => k < limit && !S.wx[k]);
+      if (missing.length) {
+        const r2 = await fetch(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${addDays(missing[0], -1)}&end_date=${limit}`);
+        if (r2.ok) aggregateWx((await r2.json()).hourly);
+      }
+    }
+    S.wxAt = Date.now();
+    save();
+    if (tab !== 'today') render();
+  } catch (e) {
+    if (force) toast('天気の取得に失敗しました');
+  } finally { wxBusy = false; }
+}
+function pressureDrop(k) {
+  const a = S.wx[k], b = S.wx[addDays(k, -1)];
+  return a && b ? +(a.pmean - b.pmean).toFixed(1) : null;
+}
+// その日の24時間変化のうち、大きいほう（下がり＝マイナス、上がり＝プラス）
+function pChange(k) {
+  const w = S.wx[k];
+  if (!w || w.drop == null) return null;
+  return -w.drop >= w.rise ? w.drop : w.rise;
+}
+// 0＝なし、1＝注意（⚠️）、2＝警戒（💣）
+function pLevel(k) {
+  const c = pChange(k);
+  if (c == null) return 0;
+  const m = Math.abs(c);
+  return m >= S.cfg.alert ? 2 : m >= S.cfg.warn ? 1 : 0;
+}
+const pMark = lv => lv === 2 ? '💣' : lv === 1 ? '⚠️' : '';
+
+// ===== 画面共通 =====
+let tab = 'today', cur = todayKey(), period = 30, endKey = todayKey(), selKey = addDays(todayKey(), -1);
+const app = document.getElementById('app');
+
+function render() {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'today') renderToday();
+  else if (tab === 'trend') renderTrend();
+  else if (tab === 'review') renderReview();
+  else renderSettings();
+}
+
+let toastTimer, toastUndoFn;
+function toast(msg, undo) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastUndo').style.display = undo ? '' : 'none';
+  toastUndoFn = undo;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 4000);
+}
+document.getElementById('toastUndo').onclick = () => {
+  if (toastUndoFn) toastUndoFn();
+  document.getElementById('toast').classList.remove('show');
+};
+
+const sheet = document.getElementById('sheet'), overlay = document.getElementById('overlay');
+function openSheet(html) { sheet.innerHTML = html; sheet.classList.add('show'); overlay.classList.add('show'); }
+function closeSheet() { sheet.classList.remove('show'); overlay.classList.remove('show'); }
+overlay.onclick = closeSheet;
+
+// ===== 今日 =====
+function renderToday() {
+  const k = cur, d = getDay(k), isToday = k === todayKey();
+  const sb = sleepByDay()[k];
+  const evs = [...S.sleep].sort((a, b) => a.ts - b.ts);
+  const last = evs[evs.length - 1];
+  let sleepText = sb ? `${fmtH(sb.h)}（${hm(sb.main.sleep)} → ${hm(sb.main.wake)}）` : '記録なし';
+  if (isToday && last && last.type === 'sleep' && !sb) sleepText = `${hm(last.ts)} に就寝（起床待ち）`;
+
+  const scale = slot => [1, 2, 3, 4, 5].map(n =>
+    `<button class="${d[slot] === n ? 'on' : ''}" data-act="cond" data-slot="${slot}" data-v="${n}">${n}</button>`).join('');
+  const hours = (f, label) => `<div class="row hrow"><div class="slot-label">${label}</div>
+    <button class="pick ${d[f] == null ? 'empty' : ''}" data-act="hours" data-f="${f}">${d[f] == null ? '未入力' : d[f] + '時間'} ›</button></div>`;
+
+  app.innerHTML = `
+  <div class="datebar">
+    <button class="navbtn" data-act="day" data-n="-1">‹</button>
+    <div><div class="date">${fmtDate(k)}</div><div class="sub">${isToday ? '今日' : '過去の日を編集中'}</div></div>
+    <button class="navbtn" data-act="day" data-n="1" ${isToday ? 'disabled' : ''}>›</button>
+  </div>
+
+  <div class="card">
+    <h2>体の調子</h2>
+    <div class="slot"><div class="row"><span class="slot-label">朝</span><span class="sub">1＝最悪　5＝元気</span></div>
+      <div class="scale">${scale('am')}</div><div class="sub hint">${d.am ? ANCHORS[d.am] : ''}</div></div>
+    <div class="slot"><div class="slot-label">夜</div>
+      <div class="scale pm">${scale('pm')}</div><div class="sub hint">${d.pm ? ANCHORS[d.pm] : ''}</div></div>
+  </div>
+
+  <div class="card row">
+    <div><div class="slot-label">希死念慮があった</div><div class="sub">この日に一度でもあればオン</div></div>
+    <button class="switch ${d.sui ? 'on' : ''}" data-act="sui" aria-label="希死念慮"></button>
+  </div>
+
+  <div class="card">
+    <h2>薬（飲んだらタップ）</h2>
+    <div class="chips">
+      ${[['am', '朝'], ['noon', '昼'], ['pm', '晩']].map(([s, l]) =>
+        `<button class="chip ${d.med[s] ? 'on' : ''}" data-act="med" data-s="${s}">${l}${d.med[s] ? ' ✓' : ''}</button>`).join('')}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>集中した時間</h2>
+    ${hours('work', '仕事')}
+    ${hours('hobby', '趣味（ゲームなど）')}
+  </div>
+
+  <div class="card">
+    <h2>睡眠</h2>
+    <div class="num">${sleepText}</div>
+    ${isToday ? `<div class="sleepbtns">
+      <button class="btn" data-act="sleepnow" data-type="sleep">🌙 寝る</button>
+      <button class="btn primary" data-act="sleepnow" data-type="wake">☀️ 起きた</button></div>` : ''}
+    <button class="link" data-act="sleepedit">時刻を直す・あとから入れる</button>
+  </div>
+
+  <div class="card">
+    <h2>メモ（薬の量の変更、試した対策など）</h2>
+    <textarea id="memo" placeholder="例：ノリトレン増量／作業を2時間で区切ってみた">${esc(d.memo)}</textarea>
+  </div>`;
+
+  document.getElementById('memo').addEventListener('input', e => {
+    const v = e.target.value;
+    setDay(k, x => { x.memo = v; });
+  });
+}
+
+function openHours(f) {
+  const v = getDay(cur)[f];
+  const label = f === 'work' ? '仕事' : '趣味';
+  let g = '';
+  for (let i = 0; i <= 18; i++) g += `<button class="${v === i ? 'on' : ''}" data-act="sethours" data-f="${f}" data-v="${i}">${i}</button>`;
+  openSheet(`<h3>${label}で集中した時間（だいたい）</h3>
+    <div class="grid">${g}</div>
+    <button class="btn block" style="margin-top:12px" data-act="sethours" data-f="${f}" data-v="">未入力に戻す</button>`);
+}
+
+function openSleepEdit() {
+  const from = new Date(`${addDays(cur, -1)}T12:00`).getTime();
+  const to = new Date(`${addDays(cur, 1)}T12:00`).getTime();
+  const evs = S.sleep.filter(e => e.ts >= from && e.ts < to).sort((a, b) => a.ts - b.ts);
+  const rows = evs.map(e => `<div class="ev">
+      <span class="k">${e.type === 'sleep' ? '🌙就寝' : '☀️起床'}</span>
+      <input type="datetime-local" value="${toLocalInput(e.ts)}" data-act="evtime" data-id="${e.id}">
+      <button class="btn danger sm" data-act="evdel" data-id="${e.id}">削除</button></div>`).join('');
+  openSheet(`<h3>${fmtDate(cur)} 前後の睡眠記録</h3>
+    ${rows || '<div class="sub" style="margin-bottom:10px">この前後の記録はありません</div>'}
+    <div class="sleepbtns">
+      <button class="btn" data-act="evadd" data-type="sleep">＋ 就寝を追加</button>
+      <button class="btn" data-act="evadd" data-type="wake">＋ 起床を追加</button>
+    </div>
+    <div class="sub">追加すると仮の時刻が入るので、そこから直してね。</div>
+    <button class="btn primary block" style="margin-top:12px" data-act="close">閉じる</button>`);
+}
+
+// ===== 推移 =====
+function rangeKeys(n) { const a = []; for (let i = n - 1; i >= 0; i--) a.push(addDays(endKey, -i)); return a; }
+// 詳細を見る日を変える。グラフの範囲外なら、その日がだいたい真ん中に来るようにグラフも動かす
+function selectDay(k) {
+  const t = todayKey();
+  if (k > t) k = t;
+  selKey = k;
+  const start = addDays(endKey, -(period - 1));
+  if (k < start || k > endKey) {
+    const e = addDays(k, Math.floor(period / 2));
+    endKey = e > t ? t : e;
+  }
+}
+
+// 凡例のオン・オフ（表示の好みなので、記録データとは別に保存する）
+const UI_KEY = 'namiyomi-ui';
+const DEFAULT_OFF = ['ov:temp', 'ov:sleep', 'ov:work', 'ov:hobby'];
+let UI = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || { hide: {} }; } catch (e) { return { hide: {} }; } })();
+const isOn = id => (id in UI.hide) ? !UI.hide[id] : !DEFAULT_OFF.includes(id);
+function toggleSeries(id) { UI.hide[id] = isOn(id); try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) {} }
+
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const W = 360, L = 30, R = 30;
+let trendKeys = [];
+
+function geom(n) { const cw = (W - L - R) / n; return { cw, X: i => L + cw * (i + 0.5) }; }
+function dateLabels(keys, y) {
+  const n = keys.length, { X } = geom(n), step = Math.ceil(n / 6);
+  return keys.map((k, i) => {
+    if ((n - 1 - i) % step) return '';
+    const [, m, d] = k.split('-').map(Number);
+    return `<text x="${X(i)}" y="${y}" text-anchor="middle">${m}/${d}</text>`;
+  }).join('');
+}
+function pathLine(vals, X, Y, color, dots, n, width = 1.8) {
+  let p = '', segs = [];
+  vals.forEach((v, i) => { if (v == null) { if (p) segs.push(p); p = ''; } else p += `${p ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; });
+  if (p) segs.push(p);
+  let s = segs.map(d => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`).join('');
+  if (dots) vals.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="${n > 40 ? 1.4 : 2.4}" fill="${color}"/>`; });
+  return s;
+}
+function hgrid(vals, Y, fmt, side = 'left') {
+  const cL = css('--line');
+  return vals.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${cL}"/>` +
+    (side === 'left' ? `<text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${fmt ? fmt(v) : v}</text>` : '')).join('');
+}
+function legend(items) {
+  return `<div class="legend">${items.map(it =>
+    `<button class="leg ${isOn(it.id) ? '' : 'off'}" data-act="leg" data-id="${it.id}"><i style="background:${it.color}"></i>${it.label}</button>`).join('')}</div>`;
+}
+function svgWrap(h, inner, keys, cls = '') {
+  return `<svg class="chart ${cls}" viewBox="0 0 ${W} ${h + 16}">${inner}${dateLabels(keys, h + 13)}</svg>`;
+}
+const rows = keys => { const sb = sleepByDay(); return keys.map(k => ({ k, d: S.days[k], s: sb[k], w: S.wx[k] })); };
+
+// 重ねて表示するグラフ：調子は左の目盛り（1〜5）、それ以外はそれぞれの最小〜最大に合わせて伸縮する
+function overlaySeries() {
+  return [
+    { id: 'ov:am', label: '朝の調子', color: css('--accent'), get: x => x.d?.am ?? null, cond: true },
+    { id: 'ov:pm', label: '夜の調子', color: css('--pm'), get: x => x.d?.pm ?? null, cond: true },
+    { id: 'ov:press', label: '気圧の変化', unit: 'hPa', color: css('--green'), get: x => pChange(x.k) },
+    { id: 'ov:temp', label: '気温', unit: '℃', color: css('--pink'), get: x => x.w?.tmean ?? null },
+    { id: 'ov:sleep', label: '睡眠', unit: '時間', color: css('--sub'), get: x => x.s ? +x.s.h.toFixed(1) : null },
+    { id: 'ov:work', label: '仕事', unit: '時間', color: css('--navy'), get: x => x.d?.work ?? null },
+    { id: 'ov:hobby', label: '趣味', unit: '時間', color: css('--hobby'), get: x => x.d?.hobby ?? null }
+  ];
+}
+function overlayChart(keys) {
+  const n = keys.length, { X } = geom(n), data = rows(keys), H = 170, top = 8;
+  const ser = overlaySeries().filter(s => isOn(s.id));
+  const Yc = v => top + (5 - v) / 4 * (H - top);
+  let s = hgrid([1, 2, 3, 4, 5], Yc);
+  const others = ser.filter(x => !x.cond);
+  for (const sr of ser) {
+    const vals = data.map(sr.get);
+    let Y = Yc;
+    if (!sr.cond) {
+      const vs = vals.filter(v => v != null);
+      if (!vs.length) continue;
+      let lo = Math.min(...vs), hi = Math.max(...vs);
+      if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+      const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+      Y = v => top + (hi - v) / (hi - lo) * (H - top);
+      if (others.length === 1) {
+        const f = v => sr.unit === 'hPa' ? Math.round(v) : (+v.toFixed(1));
+        s += `<text x="${W - R + 4}" y="${Y(hi - pad) + 3}" fill="${sr.color}" style="fill:${sr.color}">${f(hi - pad)}</text>`;
+        s += `<text x="${W - R + 4}" y="${Y(lo + pad) + 3}" style="fill:${sr.color}">${f(lo + pad)}</text>`;
+      }
+    }
+    s += pathLine(vals, X, Y, sr.color, sr.cond, n, sr.cond ? 2 : 1.6);
+  }
+  if (isOn('ov:press')) data.forEach((x, i) => { const lv = pLevel(x.k); if (lv) s += `<text x="${X(i)}" y="${top + 4}" text-anchor="middle" style="font-size:${lv === 2 ? 11 : 9}px">${pMark(lv)}</text>`; });
+  const si = keys.indexOf(selKey);
+  if (si >= 0) s += `<line x1="${X(si)}" x2="${X(si)}" y1="${top}" y2="${H}" stroke="${css('--text')}" stroke-width="1" stroke-dasharray="3 3"/>`;
+  return svgWrap(H, s, keys, 'ov');
+}
+function inspector(keys) {
+  const x = rows([selKey])[0], w = x.w, lv = pLevel(x.k);
+  const isT = selKey >= todayKey();
+  const pinfo = w && w.drop != null ? `24時間で最大 ${w.drop}hPa／+${w.rise}hPa ${pMark(lv)}` : '';
+  const items = overlaySeries().map(sr => {
+    const v = sr.get(x);
+    const f = v == null ? '—' : (sr.unit === 'hPa' ? (v > 0 ? '+' : '') + (+v).toFixed(1) : sr.unit === '℃' ? (+v).toFixed(1) : v) + (sr.unit || '');
+    return `<div class="ins-item"><i style="background:${sr.color}"></i><span>${sr.label}</span><b class="num">${f}</b></div>`;
+  }).join('');
+  const med = x.d ? [['am', '朝'], ['noon', '昼'], ['pm', '晩']].map(([m, l]) => `${l}${x.d.med[m] ? '●' : '○'}`).join(' ') : '—';
+  return `<div class="inspector">
+    <div class="daypick">
+      <button class="navbtn sm" data-act="selday" data-n="-1">‹</button>
+      <label class="datebtn">${fmtDate(x.k)} 📅<input type="date" id="selDate" value="${selKey}" max="${todayKey()}"></label>
+      <button class="navbtn sm" data-act="selday" data-n="1" ${isT ? 'disabled' : ''}>›</button>
+    </div>
+    ${pinfo ? `<div class="sub" style="text-align:center;margin-bottom:4px">気圧：${pinfo}</div>` : ''}
+    <div class="ins-grid">${items}</div>
+    <div class="sub" style="margin-top:4px">薬 ${med}${x.d?.sui ? '　／　希死念慮あり' : ''}</div></div>`;
+}
+
+// 項目ごとのグラフ
+function panelCond(keys) {
+  const n = keys.length, { X } = geom(n), data = rows(keys), H = 100, top = 10;
+  const Y = v => top + (5 - v) / 4 * (H - top);
+  let s = hgrid([1, 3, 5], Y);
+  if (isOn('c:am')) s += pathLine(data.map(x => x.d?.am ?? null), X, Y, css('--accent'), true, n);
+  if (isOn('c:pm')) s += pathLine(data.map(x => x.d?.pm ?? null), X, Y, css('--pm'), true, n);
+  if (isOn('c:sui')) data.forEach((x, i) => { if (x.d?.sui) s += `<path d="M${X(i) - 3.5},1 L${X(i) + 3.5},1 L${X(i)},6 Z" fill="${css('--danger')}"/>`; });
+  return svgWrap(H, s, keys);
+}
+function panelFocus(keys) {
+  const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 80, top = 6;
+  const w = x => isOn('f:work') ? (x.d?.work || 0) : 0, hb = x => isOn('f:hobby') ? (x.d?.hobby || 0) : 0;
+  const mx = Math.max(8, ...data.map(x => w(x) + hb(x)));
+  const Y = v => top + (1 - v / mx) * (H - top), bw = Math.max(1, cw * 0.7);
+  let s = hgrid([0, Math.round(mx / 2), mx], Y, v => v + 'h');
+  data.forEach((x, i) => {
+    const a = w(x), b = hb(x);
+    if (a) s += `<rect x="${X(i) - bw / 2}" y="${Y(a)}" width="${bw}" height="${Y(0) - Y(a)}" fill="${css('--navy')}"/>`;
+    if (b) s += `<rect x="${X(i) - bw / 2}" y="${Y(a + b)}" width="${bw}" height="${Y(a) - Y(a + b)}" fill="${css('--hobby')}"/>`;
+  });
+  return svgWrap(H, s, keys);
+}
+function panelSleep(keys) {
+  const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 70, top = 6;
+  const Y = v => top + (1 - v / 12) * (H - top), bw = Math.max(1, cw * 0.7);
+  let s = hgrid([0, 6, 12], Y, v => v + 'h');
+  data.forEach((x, i) => { if (x.s) { const v = Math.min(12, x.s.h); s += `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Y(0) - Y(v)}" fill="${css('--sub')}" opacity=".6"/>`; } });
+  return svgWrap(H, s, keys);
+}
+function panelMed(keys) {
+  const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 40;
+  let s = '', r = 0;
+  for (const [m, l] of [['am', '朝'], ['noon', '昼'], ['pm', '晩']]) {
+    if (!isOn('m:' + m)) continue;
+    const y = 8 + r * 12; r++;
+    s += `<text x="${L - 4}" y="${y + 3}" text-anchor="end">${l}</text>`;
+    data.forEach((x, i) => {
+      if (!x.d) return;
+      const rr = Math.min(3.2, cw * 0.35);
+      s += x.d.med[m] ? `<circle cx="${X(i)}" cy="${y}" r="${rr}" fill="${css('--accent')}"/>` : `<circle cx="${X(i)}" cy="${y}" r="${rr}" fill="none" stroke="${css('--sub')}" stroke-width=".9"/>`;
+    });
+  }
+  return svgWrap(H, s, keys);
+}
+function panelPress(keys) {
+  const n = keys.length, { X, cw } = geom(n), H = 90, top = 14;
+  const cs = keys.map(pChange);
+  if (!cs.some(v => v != null)) return `<div class="sub">${S.home ? 'まだデータがありません' : '設定で自宅を登録すると表示されます'}</div>`;
+  const mx = Math.max(S.cfg.alert + 2, ...cs.filter(v => v != null).map(Math.abs));
+  const Y = v => top + (mx - v) / (2 * mx) * (H - top), bw = Math.max(1, cw * 0.7);
+  let s = hgrid([-mx, 0, mx].map(v => Math.round(v)), Y, v => (v > 0 ? '+' : '') + v);
+  s += [S.cfg.warn, -S.cfg.warn].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--sub')}" stroke-dasharray="2 3" opacity=".6"/>`).join('');
+  cs.forEach((c, i) => {
+    if (c == null) return;
+    const y1 = Math.min(Y(0), Y(c)), h = Math.abs(Y(0) - Y(c));
+    s += `<rect x="${X(i) - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(h, 0.5)}" fill="${c < 0 ? css('--danger') : css('--accent')}" opacity=".75"/>`;
+    const lv = pLevel(keys[i]);
+    if (lv) s += `<text x="${X(i)}" y="10" text-anchor="middle" style="font-size:${lv === 2 ? 11 : 9}px">${pMark(lv)}</text>`;
+  });
+  return svgWrap(H, s, keys);
+}
+function panelTemp(keys) {
+  const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 80, top = 6;
+  const ts = data.flatMap(x => x.w ? [x.w.tmin, x.w.tmax] : []);
+  if (!ts.length) return `<div class="sub">${S.home ? 'まだデータがありません' : '設定で自宅を登録すると表示されます'}</div>`;
+  const lo = Math.floor(Math.min(...ts)), hi = Math.ceil(Math.max(...ts));
+  const Y = v => top + (hi - v) / Math.max(1, hi - lo) * (H - top);
+  let s = hgrid([lo, Math.round((lo + hi) / 2), hi], Y);
+  if (isOn('t:band')) data.forEach((x, i) => { if (x.w) s += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(x.w.tmax)}" y2="${Y(x.w.tmin)}" stroke="${css('--pink')}" stroke-width="${Math.max(1, cw * 0.5)}" opacity=".22"/>`; });
+  if (isOn('t:mean')) s += pathLine(data.map(x => x.w?.tmean ?? null), X, Y, css('--pink'), false, n);
+  return svgWrap(H, s, keys);
+}
+
+function renderTrend() {
+  const keys = trendKeys = rangeKeys(period);
+  const isEnd = endKey >= todayKey();
+  const suiN = keys.filter(k => S.days[k]?.sui).length;
+  const c = v => css(v);
+  app.innerHTML = `
+  <div class="periods">${[14, 30, 90].map(p => `<button class="${p === period ? 'on' : ''}" data-act="period" data-v="${p}">${p}日</button>`).join('')}</div>
+  <div class="rangebar">
+    <button class="navbtn sm" data-act="range" data-n="-1">‹</button>
+    <div><b>${fmtDate(keys[0])} 〜 ${fmtDate(keys[keys.length - 1])}</b>${isEnd ? '' : `<br><button class="link" data-act="rangetoday">今日までに戻す</button>`}</div>
+    <button class="navbtn sm" data-act="range" data-n="1" ${isEnd ? 'disabled' : ''}>›</button>
+  </div>
+
+  <div class="card">
+    <h2>重ねて見る</h2>
+    ${legend(overlaySeries())}
+    ${overlayChart(keys)}
+    <div class="sub" style="margin-top:2px">左の目盛りは調子（1〜5）。ほかの線は、それぞれの期間内の最小〜最大に合わせて伸縮しています。グラフをタップするとその日を表示。</div>
+    ${inspector(keys)}
+  </div>
+
+  <div class="card"><h2>体の調子</h2>
+    ${legend([{ id: 'c:am', label: '朝', color: c('--accent') }, { id: 'c:pm', label: '夜', color: c('--pm') }, { id: 'c:sui', label: '希死念慮（▼）', color: c('--danger') }])}
+    ${panelCond(keys)}<div class="sub">この${period}日で希死念慮があった日：${suiN}日</div></div>
+
+  <div class="card"><h2>集中した時間</h2>
+    ${legend([{ id: 'f:work', label: '仕事', color: c('--navy') }, { id: 'f:hobby', label: '趣味', color: c('--hobby') }])}
+    ${panelFocus(keys)}</div>
+
+  <div class="card"><h2>睡眠時間</h2>${panelSleep(keys)}</div>
+
+  <div class="card"><h2>薬（●＝飲んだ・○＝飲んでない）</h2>
+    ${legend([{ id: 'm:am', label: '朝', color: c('--accent') }, { id: 'm:noon', label: '昼', color: c('--accent') }, { id: 'm:pm', label: '晩', color: c('--accent') }])}
+    ${panelMed(keys)}</div>
+
+  <div class="card"><h2>気圧の変化（24時間で最大どれだけ動いたか）</h2>${panelPress(keys)}
+    <div class="sub">赤＝下がった・青＝上がった。⚠️＝${S.cfg.warn}hPa以上（注意）、💣＝${S.cfg.alert}hPa以上（警戒）。基準は設定で変えられます。</div></div>
+
+  <div class="card"><h2>気温（℃）</h2>
+    ${legend([{ id: 't:mean', label: '平均', color: c('--pink') }, { id: 't:band', label: '最低〜最高', color: c('--pink') }])}
+    ${panelTemp(keys)}</div>`;
+}
+
+// ===== ふりかえり =====
+// 2つのグループで調子の平均を比べる
+function splitByMedian(rows, unit) {
+  const xs = rows.map(r => r.x).sort((a, b) => a - b);
+  if (xs.length < 2) return null;
+  const t = xs[Math.floor(xs.length / 2)];
+  let hi = rows.filter(r => r.x >= t), lo = rows.filter(r => r.x < t), label = `${t}${unit}以上`, label2 = `${t}${unit}未満`;
+  if (!lo.length) { hi = rows.filter(r => r.x > t); lo = rows.filter(r => r.x <= t); label = `${t}${unit}より長い`; label2 = `${t}${unit}以下`; }
+  if (!hi.length || !lo.length) return null;
+  return { a: hi, b: lo, la: label, lb: label2 };
+}
+const mean = a => a.reduce((s, r) => s + r.y, 0) / a.length;
+
+function comparisons() {
+  const sb = sleepByDay();
+  const keys = Object.keys(S.days).sort();
+  const res = [];
+  const add = (title, target, g, la, lb) => res.push({ title, target, g, la, lb });
+
+  // 1. 前日の仕事の集中時間 → 翌朝
+  // 2. 前日の趣味の集中時間 → 翌朝
+  for (const [f, name] of [['work', '仕事'], ['hobby', '趣味']]) {
+    const rows = [];
+    for (const k of keys) {
+      const prev = S.days[addDays(k, -1)], d = S.days[k];
+      if (prev && prev[f] != null && d && d.am != null) rows.push({ x: prev[f], y: d.am });
+    }
+    const sp = splitByMedian(rows, '時間');
+    add(`前日の${name}の集中時間 → 翌朝の調子`, '翌朝の調子', sp && [sp.a, sp.b],
+      sp && `前日の${name}が${sp.la}`, sp && `前日の${name}が${sp.lb}`);
+  }
+  // 3. 昼の薬 → その日の夜
+  {
+    const rows = keys.map(k => S.days[k]).filter(d => d.pm != null && (d.med.am || d.med.noon || d.med.pm));
+    add('昼の薬を飲んだか → その日の夜の調子', '夜の調子',
+      [rows.filter(d => d.med.noon).map(d => ({ y: d.pm })), rows.filter(d => !d.med.noon).map(d => ({ y: d.pm }))],
+      '昼も飲んだ日', '昼を飲み忘れた日');
+  }
+  // 4. 睡眠時間 → その日の朝
+  {
+    const rows = keys.filter(k => sb[k] && S.days[k].am != null).map(k => ({ x: Math.round(sb[k].h * 2) / 2, y: S.days[k].am }));
+    const sp = splitByMedian(rows, '時間');
+    add('睡眠時間 → その日の朝の調子', '朝の調子', sp && [sp.a, sp.b], sp && `睡眠${sp.la}`, sp && `睡眠${sp.lb}`);
+  }
+  // 5. 気圧が大きく動いた日（⚠️・💣） → その日の調子（朝夜の平均）
+  {
+    const rows = [];
+    for (const k of keys) {
+      const d = S.days[k], c = pChange(k);
+      const ys = [d.am, d.pm].filter(v => v != null);
+      if (c != null && ys.length) rows.push({ x: pLevel(k), y: ys.reduce((a, b) => a + b, 0) / ys.length });
+    }
+    add('気圧が大きく動いた日 → その日の調子', 'その日の調子（朝夜平均）',
+      [rows.filter(r => r.x > 0), rows.filter(r => r.x === 0)], '⚠️・💣の日', 'それ以外の日');
+  }
+  return res;
+}
+
+function renderComparisons() {
+  return comparisons().map(c => {
+    if (!c.g) return `<div class="card"><div class="cmp-title">${c.title}</div><div class="verdict wait">まだ比べられるだけのデータがありません</div></div>`;
+    const [A, B] = c.g, nA = A.length, nB = B.length;
+    const fmt = (arr) => arr.length ? `平均 ${mean(arr).toFixed(1)}（${arr.length}日）` : '—（0日）';
+    let v;
+    if (nA < 5 || nB < 5) v = `<div class="verdict wait">まだ判断できない（それぞれ5日以上必要。今 ${nA}日／${nB}日）</div>`;
+    else {
+      const diff = mean(A) - mean(B);
+      if (Math.abs(diff) < 0.5) v = `<div class="verdict">大きな差は見えない（差 ${Math.abs(diff).toFixed(1)}）</div>`;
+      else v = `<div class="verdict">「${diff < 0 ? c.la : c.lb}」のほうが${c.target}が ${Math.abs(diff).toFixed(1)} 低い</div>`;
+    }
+    return `<div class="card"><div class="cmp-title">${c.title}</div>
+      <div class="cmp-line"><span>${c.la}</span><span class="num">${fmt(A)}</span></div>
+      <div class="cmp-line"><span>${c.lb}</span><span class="num">${fmt(B)}</span></div>${v}</div>`;
+  }).join('');
+}
+
+function renderReview() {
+  const memos = Object.keys(S.days).filter(k => S.days[k].memo?.trim()).sort().reverse();
+  app.innerHTML = `
+  <h2 style="margin:8px 2px 8px">わかってきたこと</h2>
+  <div class="sub" style="margin:0 2px 10px">記録した全期間で比べています。差が0.5未満なら、たまたまの範囲と考えたほうがいいです（目安）。それと、これは「一緒に起きやすい」という話で、原因だと決まったわけではありません。</div>
+  ${renderComparisons()}
+
+  <h2 style="margin:16px 2px 8px">メモ</h2>
+  <div class="card">${memos.length ? memos.map(k => `<div class="memo-item"><b>${fmtDate(k)}</b>　${esc(S.days[k].memo)}</div>`).join('') : '<div class="sub">メモはまだありません</div>'}</div>`;
+}
+
+// ===== 設定 =====
+function renderSettings() {
+  app.innerHTML = `
+  <div class="card">
+    <h2>自宅の位置（気温・気圧の取得用）</h2>
+    <div>${S.home ? `登録済み（緯度 ${S.home.lat}、経度 ${S.home.lon}）` : '未登録'}</div>
+    <div class="sub" style="margin:6px 0 10px">位置は約1km単位に丸めて、この端末の中にだけ保存します。天気を取るときだけ、丸めた座標が Open-Meteo（天気API）に送られます。</div>
+    <button class="btn primary block" data-act="home">自宅にいるときに押す：現在地を登録</button>
+  </div>
+  <div class="card">
+    <h2>気象データ</h2>
+    <div class="sub">最終取得：${S.wxAt ? new Date(S.wxAt).toLocaleString('ja-JP') : 'まだ'}（開くたびに、1時間以上空いていれば自動で取得）</div>
+    <button class="btn block" style="margin-top:10px" data-act="wxnow" ${S.home ? '' : 'disabled'}>今すぐ取得</button>
+  </div>
+  <div class="card">
+    <h2>気圧マークの基準（24時間での変化）</h2>
+    <div class="row hrow"><span>⚠️ 注意</span><span class="row" style="gap:6px"><input type="number" inputmode="decimal" step="0.5" min="1" id="cfgWarn" value="${S.cfg.warn}" style="width:80px;text-align:right">hPa以上</span></div>
+    <div class="row hrow"><span>💣 警戒</span><span class="row" style="gap:6px"><input type="number" inputmode="decimal" step="0.5" min="1" id="cfgAlert" value="${S.cfg.alert}" style="width:80px;text-align:right">hPa以上</span></div>
+    <div class="sub" style="margin-top:8px">最初の値（6hPa・10hPa）は仮の目安です。体感に合わせて変えてね。</div>
+  </div>
+  <div class="card">
+    <h2>データ</h2>
+    <button class="btn block" data-act="csv">CSVで書き出す（分析用）</button>
+    <button class="btn block" style="margin-top:8px" data-act="backup">バックアップを書き出す</button>
+    <button class="btn block" style="margin-top:8px" data-act="restore">バックアップから戻す</button>
+    <div class="sub" style="margin-top:8px">データはこの端末にだけあります。機種変更やブラウザのデータ削除に備えて、たまにバックアップしておいてね。</div>
+  </div>
+  <div class="card anchors">
+    <h2>体の調子の目安</h2>
+    ${[5, 4, 3, 2, 1].map(n => `<div><b>${n}</b>　${ANCHORS[n]}</div>`).join('')}
+  </div>`;
+}
+
+function exportFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  try {
+    const file = new File([blob], name, { type: mime });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+  } catch (e) {}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function buildCSV() {
+  const sb = sleepByDay();
+  const keys = [...new Set([...Object.keys(S.days), ...Object.keys(sb)])].sort();
+  const head = ['日付', '朝の調子', '夜の調子', '希死念慮', '薬_朝', '薬_昼', '薬_晩', '仕事の集中時間', '趣味の集中時間',
+    '睡眠時間', '就寝', '起床', '平均気温', '最高気温', '最低気温', '平均気圧', '気圧の前日差', '気圧24h最大低下', '気圧24h最大上昇', 'メモ'];
+  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = keys.map(k => {
+    const d = S.days[k] || emptyDay(), s = sb[k], w = S.wx[k];
+    return [k, d.am, d.pm, d.sui ? 1 : 0, +d.med.am, +d.med.noon, +d.med.pm, d.work, d.hobby,
+      s ? s.h.toFixed(2) : '', s ? toLocalInput(s.main.sleep).replace('T', ' ') : '', s ? toLocalInput(s.main.wake).replace('T', ' ') : '',
+      w?.tmean, w?.tmax, w?.tmin, w?.pmean, pressureDrop(k), w?.drop, w?.rise, d.memo].map(q).join(',');
+  });
+  return '﻿' + [head.join(','), ...rows].join('\n');
+}
+
+// ===== 操作 =====
+document.querySelector('nav.tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tab = b.dataset.tab;
+  if (tab === 'today') cur = todayKey();
+  render(); window.scrollTo(0, 0);
+};
+
+document.addEventListener('click', e => {
+  const ov = e.target.closest('svg.ov');
+  if (ov) {
+    const r = ov.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, n = trendKeys.length;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((x - L) / ((W - L - R) / n))));
+    selKey = trendKeys[i]; render(); return;
+  }
+  const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return;
+  const a = b.dataset.act;
+  if (a === 'day') { const nk = addDays(cur, +b.dataset.n); if (nk <= todayKey()) { cur = nk; render(); } }
+  else if (a === 'cond') { const v = +b.dataset.v, s = b.dataset.slot; setDay(cur, d => { d[s] = d[s] === v ? null : v; }); render(); }
+  else if (a === 'sui') { setDay(cur, d => { d.sui = !d.sui; }); render(); }
+  else if (a === 'med') { const s = b.dataset.s; setDay(cur, d => { d.med[s] = !d.med[s]; }); render(); }
+  else if (a === 'hours') openHours(b.dataset.f);
+  else if (a === 'sethours') { const f = b.dataset.f, v = b.dataset.v === '' ? null : +b.dataset.v; setDay(cur, d => { d[f] = v; }); closeSheet(); render(); }
+  else if (a === 'sleepnow') {
+    const ev = { id: Date.now().toString(36), type: b.dataset.type, ts: Date.now() };
+    S.sleep.push(ev); save(); render();
+    toast(`${ev.type === 'sleep' ? '就寝' : '起床'}を ${hm(ev.ts)} で記録しました`, () => { S.sleep = S.sleep.filter(x => x.id !== ev.id); save(); render(); });
+  }
+  else if (a === 'sleepedit') openSleepEdit();
+  else if (a === 'evdel') { S.sleep = S.sleep.filter(x => x.id !== b.dataset.id); save(); openSleepEdit(); render(); }
+  else if (a === 'evadd') {
+    const t = b.dataset.type;
+    const ts = t === 'sleep' ? new Date(`${addDays(cur, -1)}T23:00`).getTime() : new Date(`${cur}T07:00`).getTime();
+    S.sleep.push({ id: Date.now().toString(36), type: t, ts }); save(); openSleepEdit(); render();
+  }
+  else if (a === 'close') closeSheet();
+  else if (a === 'period') { period = +b.dataset.v; selectDay(selKey); render(); }
+  else if (a === 'range') {
+    const t = todayKey(); let e = addDays(endKey, period * +b.dataset.n); if (e > t) e = t;
+    endKey = e;
+    const start = addDays(endKey, -(period - 1));
+    if (selKey < start || selKey > endKey) selKey = endKey;
+    render();
+  }
+  else if (a === 'rangetoday') { endKey = todayKey(); selKey = addDays(endKey, -1); render(); }
+  else if (a === 'selday') { selectDay(addDays(selKey, +b.dataset.n)); render(); }
+  else if (a === 'leg') { toggleSeries(b.dataset.id); render(); }
+  else if (a === 'home') {
+    if (!navigator.geolocation) { toast('この端末では位置を取得できません'); return; }
+    toast('現在地を取得しています…');
+    navigator.geolocation.getCurrentPosition(p => {
+      S.home = { lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2) };
+      S.wxAt = 0; save(); render(); toast('自宅を登録しました'); fetchWx(true);
+    }, () => toast('位置を取得できませんでした。位置情報の許可を確認してね'), { enableHighAccuracy: false, timeout: 15000 });
+  }
+  else if (a === 'wxnow') { fetchWx(true).then(() => { render(); toast('天気を更新しました'); }); }
+  else if (a === 'csv') exportFile(`namiyomi-${todayKey()}.csv`, buildCSV(), 'text/csv');
+  else if (a === 'backup') exportFile(`namiyomi-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
+  else if (a === 'restore') document.getElementById('importFile').click();
+});
+
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'selDate' && el.value) { selectDay(el.value); render(); return; }
+  if (el.id === 'cfgWarn' || el.id === 'cfgAlert') {
+    const v = parseFloat(el.value);
+    if (v > 0) { S.cfg[el.id === 'cfgWarn' ? 'warn' : 'alert'] = v; save(); toast('基準を変更しました'); }
+    return;
+  }
+  if (el.dataset.act === 'evtime') {
+    const ts = new Date(el.value).getTime();
+    if (!isNaN(ts)) { const ev = S.sleep.find(x => x.id === el.dataset.id); if (ev) { ev.ts = ts; save(); render(); } }
+  }
+});
+
+document.getElementById('importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || typeof d.days !== 'object' || !Array.isArray(d.sleep)) throw new Error('bad');
+    if (!confirm('今のデータをバックアップの内容で置き換えます。よろしいですか？')) return;
+    S = Object.assign(blank(), d); save(); render(); toast('バックアップから戻しました');
+  } catch (err) { toast('読み込めませんでした。なみよみのバックアップファイルか確認してね'); }
+});
+
+// 日付をまたいで開きっぱなしでも「今日」がずれないように
+let lastToday = todayKey();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  const t = todayKey();
+  if (t !== lastToday) { if (cur === lastToday) cur = t; lastToday = t; render(); }
+  fetchWx(false);
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+fetchWx(false);
+</script>
+</body>
+</html>
