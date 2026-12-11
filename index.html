@@ -124,12 +124,13 @@ svg.ov{cursor:pointer}
 const KEY = 'namiyomi-v1';
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
+// 1が元気、5が最悪（数字が大きいほどしんどい）
 const ANCHORS = {
-  5: '元気。普段どおり動ける',
-  4: '少しだるいが、問題なく動ける',
+  1: '元気。普段どおり動ける',
+  2: '少しだるいが、問題なく動ける',
   3: 'だるいが、仕事はこなせる',
-  2: 'かなりしんどい。最低限のことだけ',
-  1: '横になっていないと無理'
+  4: 'かなりしんどい。最低限のことだけ',
+  5: '横になっていないと無理'
 };
 
 function blank() { return { v: 1, days: {}, sleep: [], home: null, wx: {}, wxAt: 0, cfg: { warn: 6, alert: 10 } }; }
@@ -333,7 +334,7 @@ function renderToday() {
 
   <div class="card">
     <h2>体の調子</h2>
-    <div class="slot"><div class="row"><span class="slot-label">朝</span><span class="sub">1＝最悪　5＝元気</span></div>
+    <div class="slot"><div class="row"><span class="slot-label">朝</span><span class="sub">1＝元気　5＝最悪</span></div>
       <div class="scale">${scale('am')}</div><div class="sub hint">${d.am ? ANCHORS[d.am] : ''}</div></div>
     <div class="slot"><div class="slot-label">夜</div>
       <div class="scale pm">${scale('pm')}</div><div class="sub hint">${d.pm ? ANCHORS[d.pm] : ''}</div></div>
@@ -477,7 +478,7 @@ function overlaySeries() {
 function overlayChart(keys) {
   const n = keys.length, { X } = geom(n), data = rows(keys), H = 170, top = 8;
   const ser = overlaySeries().filter(s => isOn(s.id));
-  const Yc = v => top + (5 - v) / 4 * (H - top);
+  const Yc = v => top + (v - 1) / 4 * (H - top); // 1（元気）が上
   let s = hgrid([1, 2, 3, 4, 5], Yc);
   const others = ser.filter(x => !x.cond);
   for (const sr of ser) {
@@ -527,7 +528,7 @@ function inspector(keys) {
 // 項目ごとのグラフ
 function panelCond(keys) {
   const n = keys.length, { X } = geom(n), data = rows(keys), H = 100, top = 10;
-  const Y = v => top + (5 - v) / 4 * (H - top);
+  const Y = v => top + (v - 1) / 4 * (H - top); // 1（元気）が上
   let s = hgrid([1, 3, 5], Y);
   if (isOn('c:am')) s += pathLine(data.map(x => x.d?.am ?? null), X, Y, css('--accent'), true, n);
   if (isOn('c:pm')) s += pathLine(data.map(x => x.d?.pm ?? null), X, Y, css('--pm'), true, n);
@@ -615,7 +616,7 @@ function renderTrend() {
     <h2>重ねて見る</h2>
     ${legend(overlaySeries())}
     ${overlayChart(keys)}
-    <div class="sub" style="margin-top:2px">左の目盛りは調子（1〜5）。ほかの線は、それぞれの期間内の最小〜最大に合わせて伸縮しています。グラフをタップするとその日を表示。</div>
+    <div class="sub" style="margin-top:2px">左の目盛りは調子（上が1＝元気、下が5＝最悪）。ほかの線は、それぞれの期間内の最小〜最大に合わせて伸縮しています。グラフをタップするとその日を表示。</div>
     ${inspector(keys)}
   </div>
 
@@ -709,7 +710,7 @@ function renderComparisons() {
     else {
       const diff = mean(A) - mean(B);
       if (Math.abs(diff) < 0.5) v = `<div class="verdict">大きな差は見えない（差 ${Math.abs(diff).toFixed(1)}）</div>`;
-      else v = `<div class="verdict">「${diff < 0 ? c.la : c.lb}」のほうが${c.target}が ${Math.abs(diff).toFixed(1)} 低い</div>`;
+      else v = `<div class="verdict">「${diff > 0 ? c.la : c.lb}」のほうが${c.target}が ${Math.abs(diff).toFixed(1)} 悪い</div>`;
     }
     return `<div class="card"><div class="cmp-title">${c.title}</div>
       <div class="cmp-line"><span>${c.la}</span><span class="num">${fmt(A)}</span></div>
@@ -757,7 +758,7 @@ function renderSettings() {
   </div>
   <div class="card anchors">
     <h2>体の調子の目安</h2>
-    ${[5, 4, 3, 2, 1].map(n => `<div><b>${n}</b>　${ANCHORS[n]}</div>`).join('')}
+    ${[1, 2, 3, 4, 5].map(n => `<div><b>${n}</b>　${ANCHORS[n]}</div>`).join('')}
   </div>`;
 }
 
