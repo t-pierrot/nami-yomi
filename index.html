@@ -122,6 +122,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
+const APP_VERSION = '2026.12.11-4'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -266,8 +267,10 @@ async function fetchWx(force) {
     S.wxAt = Date.now();
     save();
     if (tab !== 'today') render();
+    return true;
   } catch (e) {
     if (force) toast('天気の取得に失敗しました');
+    return false;
   } finally { wxBusy = false; }
 }
 function pressureDrop(k) {
@@ -540,10 +543,15 @@ function inspector(keys) {
 // 選んだ日とその前日の48時間を、1時間ごとの気圧で表示する
 function hourlyChart(k) {
   const prev = S.wxh[addDays(k, -1)], cur = S.wxh[k];
-  if (!prev && !cur) return '';
   const p = [...(prev || Array(24).fill(null)), ...(cur || Array(24).fill(null))];
   const vs = p.filter(v => v != null);
-  if (vs.length < 2) return '';
+  if (vs.length < 2) {
+    const msg = !S.home ? '設定タブで自宅を登録すると、ここに1時間ごとの気圧が表示されます。'
+      : !S.wxAt ? '天気データをまだ取得していません。設定タブの「今すぐ取得」を押してみてね。'
+      : 'この日の気圧データはありません（取得できるのは今日から92日前までと、記録をつけた日です）。';
+    return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+      <div class="slot-label" style="font-size:14px">1時間ごとの気圧（hPa）</div><div class="sub" style="margin-top:4px">${msg}</div></div>`;
+  }
   const Wd = 360, Ld = 34, Rd = 8, H = 110, top = 16, n = 48, cw = (Wd - Ld - Rd) / n;
   const X = i => Ld + cw * (i + 0.5);
   const lo = Math.floor(Math.min(...vs) - 0.5), hi = Math.ceil(Math.max(...vs) + 0.5);
@@ -618,7 +626,7 @@ function panelMed(keys) {
 function panelPress(keys) {
   const n = keys.length, { X, cw } = geom(n), H = 90, top = 14;
   const cs = keys.map(pChange);
-  if (!cs.some(v => v != null)) return `<div class="sub">${S.home ? 'まだデータがありません' : '設定で自宅を登録すると表示されます'}</div>`;
+  if (!cs.some(v => v != null)) return `<div class="sub">${!S.home ? '設定タブで自宅を登録すると表示されます' : !S.wxAt ? '天気データをまだ取得していません。設定タブの「今すぐ取得」を押してみてね' : 'この期間のデータはありません'}</div>`;
   const mx = Math.max(S.cfg.l3 + 2, ...cs.filter(v => v != null).map(Math.abs));
   const Y = v => top + (mx - v) / (2 * mx) * (H - top), bw = Math.max(1, cw * 0.7);
   let s = hgrid([-mx, 0, mx].map(v => Math.round(v)), Y, v => (v > 0 ? '+' : '') + v);
@@ -635,7 +643,7 @@ function panelPress(keys) {
 function panelTemp(keys) {
   const n = keys.length, { X, cw } = geom(n), data = rows(keys), H = 80, top = 6;
   const ts = data.flatMap(x => x.w ? [x.w.tmin, x.w.tmax] : []);
-  if (!ts.length) return `<div class="sub">${S.home ? 'まだデータがありません' : '設定で自宅を登録すると表示されます'}</div>`;
+  if (!ts.length) return `<div class="sub">${!S.home ? '設定タブで自宅を登録すると表示されます' : !S.wxAt ? '天気データをまだ取得していません。設定タブの「今すぐ取得」を押してみてね' : 'この期間のデータはありません'}</div>`;
   const lo = Math.floor(Math.min(...ts)), hi = Math.ceil(Math.max(...ts));
   const Y = v => top + (hi - v) / Math.max(1, hi - lo) * (H - top);
   let s = hgrid([lo, Math.round((lo + hi) / 2), hi], Y);
@@ -806,7 +814,8 @@ function renderSettings() {
   <div class="card anchors">
     <h2>体の調子の目安</h2>
     ${[1, 2, 3, 4, 5].map(n => `<div><b>${n}</b>　${ANCHORS[n]}</div>`).join('')}
-  </div>`;
+  </div>
+  <div class="sub" style="text-align:center;margin:16px 0 4px">なみよみ　バージョン ${APP_VERSION}</div>`;
 }
 
 function exportFile(name, text, mime) {
@@ -891,7 +900,7 @@ document.addEventListener('click', e => {
       S.wxAt = 0; save(); render(); toast('自宅を登録しました'); fetchWx(true);
     }, () => toast('位置を取得できませんでした。位置情報の許可を確認してね'), { enableHighAccuracy: false, timeout: 15000 });
   }
-  else if (a === 'wxnow') { fetchWx(true).then(() => { render(); toast('天気を更新しました'); }); }
+  else if (a === 'wxnow') { fetchWx(true).then(ok => { if (ok) { render(); toast('天気を更新しました'); } }); }
   else if (a === 'csv') exportFile(`namiyomi-${todayKey()}.csv`, buildCSV(), 'text/csv');
   else if (a === 'backup') exportFile(`namiyomi-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
   else if (a === 'restore') document.getElementById('importFile').click();
