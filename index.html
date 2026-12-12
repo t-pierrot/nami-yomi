@@ -60,6 +60,10 @@ nav.tabs button.on{color:var(--accent);font-weight:700}
 .hrow+.hrow{margin-top:10px}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
 .sleepbtns button{height:52px;font-size:16px}
+.sleepstate{font-size:17px;font-weight:700;margin-bottom:10px}
+.sleepstate .sub{font-weight:500;margin-left:4px}
+.sleepbig{height:60px;font-size:18px}
+.sleepbig.night{background:#3a3f6b;color:#fff}
 .link{border:0;background:none;color:var(--accent);font-size:14px;padding:6px 0}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
 .overlay.show{display:block}
@@ -122,7 +126,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.11-5'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.13-1'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -333,8 +337,19 @@ function renderToday() {
   const sb = sleepByDay()[k];
   const evs = [...S.sleep].sort((a, b) => a.ts - b.ts);
   const last = evs[evs.length - 1];
-  let sleepText = sb ? `${fmtH(sb.h)}（${hm(sb.main.sleep)} → ${hm(sb.main.wake)}）` : '記録なし';
-  if (isToday && last && last.type === 'sleep' && !sb) sleepText = `${hm(last.ts)} に就寝（起床待ち）`;
+  const sleepText = sb ? `${fmtH(sb.h)}（${hm(sb.main.sleep)} → ${hm(sb.main.wake)}）` : '記録なし';
+  // 今寝ているか：最後の記録が「寝る」で、20時間以内なら就寝中とみなす
+  const asleep = !!(last && last.type === 'sleep' && Date.now() - last.ts < 20 * 3600e3);
+  const lastNight = sleepNights().pop();
+  let sleepBlock;
+  if (!isToday) sleepBlock = `<div class="num">この日の睡眠：${sleepText}</div>`;
+  else if (asleep) sleepBlock = `
+    <div class="sleepstate on">🌙 ${hm(last.ts)} から就寝中<span class="sub">（${fmtH((Date.now() - last.ts) / 3600e3)}経過）</span></div>
+    <button class="btn primary block sleepbig" data-act="sleepnow" data-type="wake">☀️ 起きた</button>`;
+  else sleepBlock = `
+    <div class="sleepstate">☀️ 起きています</div>
+    <button class="btn block sleepbig night" data-act="sleepnow" data-type="sleep">🌙 寝る</button>
+    <div class="sub num" style="margin-top:6px">前回の睡眠：${lastNight ? `${fmtH(lastNight.h)}（${hm(lastNight.sleep)} → ${hm(lastNight.wake)}）` : '記録なし'}</div>`;
 
   const scale = slot => [1, 2, 3, 4, 5].map(n =>
     `<button class="${d[slot] === n ? 'on' : ''}" data-act="cond" data-slot="${slot}" data-v="${n}">${n}</button>`).join('');
@@ -384,10 +399,7 @@ function renderToday() {
 
   <div class="card">
     <h2>睡眠</h2>
-    <div class="num">${sleepText}</div>
-    ${isToday ? `<div class="sleepbtns">
-      <button class="btn" data-act="sleepnow" data-type="sleep">🌙 寝る</button>
-      <button class="btn primary" data-act="sleepnow" data-type="wake">☀️ 起きた</button></div>` : ''}
+    ${sleepBlock}
     <button class="link" data-act="sleepedit">時刻を直す・あとから入れる</button>
   </div>
 
