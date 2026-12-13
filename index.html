@@ -128,7 +128,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.13-3'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.13-4'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -1030,7 +1030,15 @@ document.addEventListener('visibilitychange', () => {
   fetchWx(false);
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // 新しい版に切り替わったら、一度だけ読み込み直して最新の画面にする
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+}
 render();
 fetchWx(false);
 </script>
