@@ -128,7 +128,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.13-2'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.13-3'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -437,18 +437,22 @@ function openHours(f) {
     <button class="btn block" style="margin-top:12px" data-act="sethours" data-f="${f}" data-v="">未入力に戻す</button>`);
 }
 
-// 睡眠の記録の一覧。1つのまとまり＝「前日の昼12時〜その日の昼12時」（その日の朝に起きた夜）
+// 睡眠の記録の一覧。計算と同じく「起きた日」ごとにまとめる（朝4時までは前の日扱い）
 let sleepListDays = 14;
 function openSleepList(keepScroll) {
   const st = keepScroll ? sheet.scrollTop : 0;
   const { nights, flags } = analyzeSleep();
   const t = todayKey();
+  // どの記録をどの日のカードに出すか：1回の睡眠になった記録は「起きた日」、
+  // 組にならなかった「寝る」は起きるはずだった日（6時間後）、「起きた」はその日
+  const dayOf = {};
+  for (const n of nights) dayOf[n.sid] = dayOf[n.wid] = dayKey(n.wake);
+  for (const e of S.sleep) if (!dayOf[e.id]) dayOf[e.id] = e.type === 'sleep' ? dayKey(e.ts + 6 * 3600e3) : dayKey(e.ts);
   let html = '', warnN = 0;
   for (let i = 0; i < sleepListDays; i++) {
     const k = addDays(t, -i);
-    const from = new Date(`${addDays(k, -1)}T12:00`).getTime(), to = new Date(`${k}T12:00`).getTime();
-    const evs = S.sleep.filter(e => e.ts >= from && e.ts < to).sort((a, b) => a.ts - b.ts);
-    const ns = nights.filter(n => n.wake >= from && n.wake < to);
+    const evs = S.sleep.filter(e => dayOf[e.id] === k).sort((a, b) => a.ts - b.ts);
+    const ns = nights.filter(n => dayKey(n.wake) === k);
     const total = ns.reduce((a, n) => a + n.h, 0);
     const rows = evs.map(e => {
       const f = flags[e.id];
@@ -460,7 +464,7 @@ function openSleepList(keepScroll) {
         ${f ? `<div class="evwarn">⚠️ ${f}</div>` : ''}`;
     }).join('');
     html += `<div class="card sleepday">
-      <div class="row"><b>${fmtDate(addDays(k, -1))}の夜 → ${fmtDate(k)}の朝</b></div>
+      <div class="row"><b>${fmtDate(k)}に起きた分</b></div>
       <div class="sub num" style="margin:2px 0 8px">睡眠：${ns.length ? fmtH(total) : '記録なし'}</div>
       ${rows}
       <div class="row" style="justify-content:flex-start;gap:14px">
