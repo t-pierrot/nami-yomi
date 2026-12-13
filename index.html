@@ -60,6 +60,8 @@ nav.tabs button.on{color:var(--accent);font-weight:700}
 .hrow+.hrow{margin-top:10px}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
 .sleepbtns button{height:52px;font-size:16px}
+.evwarn{color:var(--danger);font-size:13px;margin:-4px 0 8px}
+.sleepday{background:var(--card)}
 .sleepstate{font-size:17px;font-weight:700;margin-bottom:10px}
 .sleepstate .sub{font-weight:500;margin-left:4px}
 .sleepbig{height:60px;font-size:18px}
@@ -74,7 +76,7 @@ nav.tabs button.on{color:var(--accent);font-weight:700}
 .grid button{height:50px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:17px;font-weight:600;box-shadow:var(--shadow)}
 .grid button.on{background:var(--accent);color:#fff}
 .ev{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.ev .k{width:44px;flex:none;font-weight:700}
+.ev .k{width:66px;flex:none;font-weight:700;white-space:nowrap;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:10px 14px;border-radius:12px;z-index:60;display:none;gap:14px;align-items:center;font-size:14px;width:max-content;max-width:90vw}
 .toast.show{display:flex}
 .toast button{background:none;border:0;color:#7cc4ff;font-weight:700;font-size:14px;padding:0}
@@ -126,7 +128,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.13-1'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.13-2'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -187,20 +189,31 @@ function setDay(k, fn) {
 
 // ===== 睡眠 =====
 // 「寝る」から次の「起きた」までを1回の睡眠とし、起きた日の睡眠として数える
-function sleepNights() {
+// あわせて、計算に使われなかった記録に理由を付ける（一覧で⚠️を出すため）
+function analyzeSleep() {
   const evs = [...S.sleep].sort((a, b) => a.ts - b.ts);
-  const nights = [];
-  let lastSleep = null;
+  const nights = [], flags = {};
+  let last = null;
   for (const e of evs) {
-    if (e.type === 'sleep') lastSleep = e.ts;
-    else if (lastSleep != null) {
-      const h = (e.ts - lastSleep) / 3600e3;
-      if (h > 0 && h <= 20) nights.push({ sleep: lastSleep, wake: e.ts, h });
-      lastSleep = null;
+    if (e.type === 'sleep') {
+      if (last) flags[last.id] = 'このあとにもう一度「寝る」があるので、この記録は使われていません';
+      last = e;
+    } else {
+      if (!last) { flags[e.id] = '対応する「寝る」がないので、この記録は使われていません'; continue; }
+      const h = (e.ts - last.ts) / 3600e3;
+      if (h > 0 && h <= 20) nights.push({ sleep: last.ts, wake: e.ts, h, sid: last.id, wid: e.id });
+      else flags[last.id] = flags[e.id] = '寝てから起きるまでが20時間を超えているので、使われていません';
+      last = null;
     }
   }
-  return nights;
+  if (last && Date.now() - last.ts >= 20 * 3600e3) flags[last.id] = '「起きた」が押されていないので、使われていません';
+  for (const n of nights) {
+    if (n.h < 1) flags[n.wid] = `睡眠が${Math.round(n.h * 60)}分しかありません。押し間違いかも`;
+    else if (n.h > 13) flags[n.wid] = `睡眠が${fmtH(n.h)}あります。時刻を確認してね`;
+  }
+  return { nights, flags };
 }
+function sleepNights() { return analyzeSleep().nights; }
 function sleepByDay() {
   const m = {};
   for (const n of sleepNights()) {
@@ -400,7 +413,7 @@ function renderToday() {
   <div class="card">
     <h2>睡眠</h2>
     ${sleepBlock}
-    <button class="link" data-act="sleepedit">時刻を直す・あとから入れる</button>
+    <button class="link" data-act="sleepedit">睡眠の記録を確認・修正する（過去分も）</button>
   </div>
 
   <div class="card">
@@ -424,22 +437,42 @@ function openHours(f) {
     <button class="btn block" style="margin-top:12px" data-act="sethours" data-f="${f}" data-v="">未入力に戻す</button>`);
 }
 
-function openSleepEdit() {
-  const from = new Date(`${addDays(cur, -1)}T12:00`).getTime();
-  const to = new Date(`${addDays(cur, 1)}T12:00`).getTime();
-  const evs = S.sleep.filter(e => e.ts >= from && e.ts < to).sort((a, b) => a.ts - b.ts);
-  const rows = evs.map(e => `<div class="ev">
-      <span class="k">${e.type === 'sleep' ? '🌙就寝' : '☀️起床'}</span>
-      <input type="datetime-local" value="${toLocalInput(e.ts)}" data-act="evtime" data-id="${e.id}">
-      <button class="btn danger sm" data-act="evdel" data-id="${e.id}">削除</button></div>`).join('');
-  openSheet(`<h3>${fmtDate(cur)} 前後の睡眠記録</h3>
-    ${rows || '<div class="sub" style="margin-bottom:10px">この前後の記録はありません</div>'}
-    <div class="sleepbtns">
-      <button class="btn" data-act="evadd" data-type="sleep">＋ 就寝を追加</button>
-      <button class="btn" data-act="evadd" data-type="wake">＋ 起床を追加</button>
-    </div>
-    <div class="sub">追加すると仮の時刻が入るので、そこから直してね。</div>
-    <button class="btn primary block" style="margin-top:12px" data-act="close">閉じる</button>`);
+// 睡眠の記録の一覧。1つのまとまり＝「前日の昼12時〜その日の昼12時」（その日の朝に起きた夜）
+let sleepListDays = 14;
+function openSleepList(keepScroll) {
+  const st = keepScroll ? sheet.scrollTop : 0;
+  const { nights, flags } = analyzeSleep();
+  const t = todayKey();
+  let html = '', warnN = 0;
+  for (let i = 0; i < sleepListDays; i++) {
+    const k = addDays(t, -i);
+    const from = new Date(`${addDays(k, -1)}T12:00`).getTime(), to = new Date(`${k}T12:00`).getTime();
+    const evs = S.sleep.filter(e => e.ts >= from && e.ts < to).sort((a, b) => a.ts - b.ts);
+    const ns = nights.filter(n => n.wake >= from && n.wake < to);
+    const total = ns.reduce((a, n) => a + n.h, 0);
+    const rows = evs.map(e => {
+      const f = flags[e.id];
+      if (f) warnN++;
+      return `<div class="ev">
+        <span class="k">${e.type === 'sleep' ? '🌙寝る' : '☀️起きた'}</span>
+        <input type="datetime-local" value="${toLocalInput(e.ts)}" data-act="evtime" data-id="${e.id}">
+        <button class="btn danger sm" data-act="evdel" data-id="${e.id}">削除</button></div>
+        ${f ? `<div class="evwarn">⚠️ ${f}</div>` : ''}`;
+    }).join('');
+    html += `<div class="card sleepday">
+      <div class="row"><b>${fmtDate(addDays(k, -1))}の夜 → ${fmtDate(k)}の朝</b></div>
+      <div class="sub num" style="margin:2px 0 8px">睡眠：${ns.length ? fmtH(total) : '記録なし'}</div>
+      ${rows}
+      <div class="row" style="justify-content:flex-start;gap:14px">
+        <button class="link" data-act="evadd" data-type="sleep" data-day="${k}">＋ 寝るを追加</button>
+        <button class="link" data-act="evadd" data-type="wake" data-day="${k}">＋ 起きたを追加</button>
+      </div></div>`;
+  }
+  openSheet(`<div class="row" style="margin-bottom:8px"><h3 style="margin:0">睡眠の記録</h3><button class="btn sm" data-act="close">閉じる</button></div>
+    <div class="sub" style="margin-bottom:10px">時刻はタップして直せます。⚠️は計算に使われていないか、おかしそうな記録です${warnN ? `（この期間に${warnN}件）` : ''}。</div>
+    ${html}
+    <button class="btn block" data-act="sleepmore">さらに前の14日を表示</button>`);
+  sheet.scrollTop = st;
 }
 
 // ===== 推移 =====
@@ -920,12 +953,18 @@ document.addEventListener('click', e => {
     S.sleep.push(ev); save(); render();
     toast(`${ev.type === 'sleep' ? '就寝' : '起床'}を ${hm(ev.ts)} で記録しました`, () => { S.sleep = S.sleep.filter(x => x.id !== ev.id); save(); render(); });
   }
-  else if (a === 'sleepedit') openSleepEdit();
-  else if (a === 'evdel') { S.sleep = S.sleep.filter(x => x.id !== b.dataset.id); save(); openSleepEdit(); render(); }
+  else if (a === 'sleepedit') { sleepListDays = 14; openSleepList(); }
+  else if (a === 'sleepmore') { sleepListDays += 14; openSleepList(true); }
+  else if (a === 'evdel') {
+    const ev = S.sleep.find(x => x.id === b.dataset.id);
+    if (!ev || !confirm(`${ev.type === 'sleep' ? '寝る' : '起きた'}（${toLocalInput(ev.ts).replace('T', ' ')}）を削除しますか？`)) return;
+    S.sleep = S.sleep.filter(x => x.id !== ev.id); save(); openSleepList(true); render();
+  }
   else if (a === 'evadd') {
-    const t = b.dataset.type;
-    const ts = t === 'sleep' ? new Date(`${addDays(cur, -1)}T23:00`).getTime() : new Date(`${cur}T07:00`).getTime();
-    S.sleep.push({ id: Date.now().toString(36), type: t, ts }); save(); openSleepEdit(); render();
+    const t = b.dataset.type, k = b.dataset.day || cur;
+    const ts = t === 'sleep' ? new Date(`${addDays(k, -1)}T23:00`).getTime() : new Date(`${k}T07:00`).getTime();
+    S.sleep.push({ id: Date.now().toString(36), type: t, ts }); save(); openSleepList(true); render();
+    toast('仮の時刻で追加しました。時刻を直してね');
   }
   else if (a === 'close') closeSheet();
   else if (a === 'period') { period = +b.dataset.v; selectDay(selKey); render(); }
@@ -963,7 +1002,7 @@ document.addEventListener('change', e => {
   }
   if (el.dataset.act === 'evtime') {
     const ts = new Date(el.value).getTime();
-    if (!isNaN(ts)) { const ev = S.sleep.find(x => x.id === el.dataset.id); if (ev) { ev.ts = ts; save(); render(); } }
+    if (!isNaN(ts)) { const ev = S.sleep.find(x => x.id === el.dataset.id); if (ev) { ev.ts = ts; save(); render(); openSleepList(true); } }
   }
 });
 
