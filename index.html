@@ -60,6 +60,7 @@ nav.tabs button.on{color:var(--accent);font-weight:700}
 .hrow+.hrow{margin-top:10px}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
 .sleepbtns button{height:52px;font-size:16px}
+.evt{flex:1;font-size:16px;font-weight:600}
 .evwarn{color:var(--danger);font-size:13px;margin:-4px 0 8px}
 .sleepday{background:var(--card)}
 .sleepstate{font-size:17px;font-weight:700;margin-bottom:10px}
@@ -128,7 +129,7 @@ svg.ov{cursor:pointer}
 // ===== データ =====
 // すべてこの端末の localStorage にだけ保存する。外部に送るのは天気取得用の丸めた座標だけ。
 const KEY = 'namiyomi-v1';
-const APP_VERSION = '2026.12.13-4'; // 更新したら sw.js の CACHE と一緒に上げる
+const APP_VERSION = '2026.12.14-1'; // 更新したら sw.js の CACHE と一緒に上げる
 const DAY_START_HOUR = 4; // 朝4時までは前の日として扱う
 
 // 1が元気、5が最悪（数字が大きいほどしんどい）
@@ -438,7 +439,7 @@ function openHours(f) {
 }
 
 // 睡眠の記録の一覧。計算と同じく「起きた日」ごとにまとめる（朝4時までは前の日扱い）
-let sleepListDays = 14;
+let sleepListDays = 14, editingEv = null; // 誤操作で時刻が変わらないよう、「直す」を押した記録だけ編集できる
 function openSleepList(keepScroll) {
   const st = keepScroll ? sheet.scrollTop : 0;
   const { nights, flags } = analyzeSleep();
@@ -459,8 +460,12 @@ function openSleepList(keepScroll) {
       if (f) warnN++;
       return `<div class="ev">
         <span class="k">${e.type === 'sleep' ? '🌙寝る' : '☀️起きた'}</span>
-        <input type="datetime-local" value="${toLocalInput(e.ts)}" data-act="evtime" data-id="${e.id}">
-        <button class="btn danger sm" data-act="evdel" data-id="${e.id}">削除</button></div>
+        ${editingEv === e.id
+          ? `<input type="datetime-local" value="${toLocalInput(e.ts)}" id="evInput">
+             <button class="btn primary sm" data-act="evsave" data-id="${e.id}">保存</button>`
+          : `<span class="evt num">${(() => { const d = new Date(e.ts); return `${d.getMonth() + 1}/${d.getDate()} ${hm(e.ts)}`; })()}</span>
+             <button class="btn sm" data-act="evedit" data-id="${e.id}">直す</button>
+             <button class="btn danger sm" data-act="evdel" data-id="${e.id}">削除</button>`}</div>
         ${f ? `<div class="evwarn">⚠️ ${f}</div>` : ''}`;
     }).join('');
     html += `<div class="card sleepday">
@@ -957,7 +962,14 @@ document.addEventListener('click', e => {
     S.sleep.push(ev); save(); render();
     toast(`${ev.type === 'sleep' ? '就寝' : '起床'}を ${hm(ev.ts)} で記録しました`, () => { S.sleep = S.sleep.filter(x => x.id !== ev.id); save(); render(); });
   }
-  else if (a === 'sleepedit') { sleepListDays = 14; openSleepList(); }
+  else if (a === 'sleepedit') { sleepListDays = 14; editingEv = null; openSleepList(); }
+  else if (a === 'evedit') { editingEv = b.dataset.id; openSleepList(true); }
+  else if (a === 'evsave') {
+    const ts = new Date(document.getElementById('evInput').value).getTime();
+    const ev = S.sleep.find(x => x.id === b.dataset.id);
+    if (ev && !isNaN(ts)) { ev.ts = ts; save(); render(); toast('時刻を直しました'); }
+    editingEv = null; openSleepList(true);
+  }
   else if (a === 'sleepmore') { sleepListDays += 14; openSleepList(true); }
   else if (a === 'evdel') {
     const ev = S.sleep.find(x => x.id === b.dataset.id);
@@ -967,7 +979,8 @@ document.addEventListener('click', e => {
   else if (a === 'evadd') {
     const t = b.dataset.type, k = b.dataset.day || cur;
     const ts = t === 'sleep' ? new Date(`${addDays(k, -1)}T23:00`).getTime() : new Date(`${k}T07:00`).getTime();
-    S.sleep.push({ id: Date.now().toString(36), type: t, ts }); save(); openSleepList(true); render();
+    const id = Date.now().toString(36);
+    S.sleep.push({ id, type: t, ts }); save(); editingEv = id; openSleepList(true); render();
     toast('仮の時刻で追加しました。時刻を直してね');
   }
   else if (a === 'close') closeSheet();
@@ -1003,10 +1016,6 @@ document.addEventListener('change', e => {
     const v = parseFloat(el.value);
     if (v > 0) { S.cfg[el.id.slice(4)] = v; save(); toast('基準を変更しました'); }
     return;
-  }
-  if (el.dataset.act === 'evtime') {
-    const ts = new Date(el.value).getTime();
-    if (!isNaN(ts)) { const ev = S.sleep.find(x => x.id === el.dataset.id); if (ev) { ev.ts = ts; save(); render(); openSleepList(true); } }
   }
 });
 
